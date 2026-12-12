@@ -1,0 +1,45 @@
+# Private credentials
+.env
+.env.*
+!.env.example
+.streamlit/secrets.toml
+
+# Python virtual environments
+.venv/
+venv/
+env/
+
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
+
+# IDE settings
+.vscode/
+.idea/
+
+# Temporary files and backups
+*.log
+*.tmp
+*.bak
+*backup*/
+*Backup*/
+
+# Private biometric data
+*.wav
+*.mp3
+*.webm
+*.mp4
+uploads/
+recordings/
+face_data/
+voice_data/
+
+# Local environment dependencies
+requirements-local.txt
+
+# Operating system files
+.DS_Store
+Thumbs.db
+
+*_backup.*
