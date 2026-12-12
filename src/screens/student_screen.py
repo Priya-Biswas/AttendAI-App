@@ -1,6 +1,15 @@
 import streamlit as st
 import numpy as np
 import time
+from twilio.rest import Client
+
+@st.cache_data(ttl=3000)
+def get_ice_servers():
+    client = Client(
+        st.secrets["TWILIO_ACCOUNT_SID"],
+        st.secrets["TWILIO_AUTH_TOKEN"]
+    )
+    return client.tokens.create(ttl=3600).ice_servers
 
 from src.ui.base_layout import (
     style_background_dashboard,
@@ -435,9 +444,7 @@ def student_screen():
 
                 mode=WebRtcMode.SENDRECV,
                     rtc_configuration={
-                        "iceServers": [
-                            {"urls": ["stun:stun.l.google.com:19302"]}
-                        ]
+                        "iceServers": get_ice_servers()
                     },
                 
 
