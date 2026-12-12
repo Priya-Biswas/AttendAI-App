@@ -1,220 +1,298 @@
+# AttendAI — AI-Powered Attendance Management System
 
-# AttendAI – AI-Powered Attendance Management System
+AttendAI is an AI-powered biometric attendance management system that integrates facial recognition, speaker recognition, and real-time liveness verification to automate and simplify classroom attendance.
 
-AttendAI is an intelligent attendance management application that uses facial recognition, speaker recognition, and real-time liveness verification to simplify classroom attendance.
-
-The system provides separate student and teacher portals with an interactive, user-friendly interface.
+The application provides dedicated teacher and student portals, intelligent biometric verification, and centralized attendance management through a cloud-based database.
 
 ## Key Features
 
 ### Teacher Portal
-- Teacher authentication and dashboard
+
+- Teacher authentication
 - Subject creation and management
-- Student enrollment through QR codes and subject codes
-- Attendance using individual or group photographs
-- Real-time camera-based attendance
-- Voice-based attendance
+- Student enrollment using QR codes and subject codes
+- Individual and group photograph-based attendance
+- Live camera image capture
+- Voice-based attendance recognition
 - Multiple student recognition
-- Unknown face detection and registration guidance
+- Unknown face detection
 - Duplicate face handling within an attendance session
 - Attendance review and confirmation
-- Attendance history and records
+- Attendance history and record management
 
 ### Student Portal
-- Face-based login and registration
+
+- Face-based authentication and registration
 - Real-time liveness verification
-- Random blink and head movement challenges
-- Single-face verification
-- Face identity continuity checks
+- Randomized blink and head movement challenges
+- Single-face validation
+- Continuous face identity monitoring
+- Fresh-frame verification before authentication
 - Verification timeout and retry mechanism
-- Voice profile registration
+- Voice profile enrollment
 - Subject enrollment
 - Personal attendance dashboard
 
 ### User Interface
-- Light and dark themes
-- Custom AttendAI branding
-- Circular live camera preview
+
+- Light and dark theme support
+- Custom application branding
+- Circular live camera interface
 - Consistent navigation
 - Interactive attendance reports
+- Separate teacher and student dashboards
 
 ## Technology Stack
 
-| Technology | Purpose |
+| Technology | Application |
 |---|---|
-| Python | Application development |
-| Streamlit | Web application interface |
+| Python | Core application development |
+| Streamlit | Interactive web interface |
 | Streamlit-WebRTC | Real-time video streaming |
-| dlib | Face detection and recognition |
+| dlib | Facial detection and feature extraction |
 | NumPy | Numerical computation |
 | Pandas | Attendance data processing |
 | PyTorch | Deep learning support |
-| Resemblyzer | Speaker recognition |
+| Resemblyzer | Speaker embedding extraction |
 | Librosa | Audio processing |
-| Supabase | Database and backend services |
+| Supabase | Cloud database and backend services |
 | bcrypt | Password hashing |
 | Segno | QR code generation |
 | Pillow | Image processing |
-| PyAV | Video frame processing |
+| PyAV | Real-time video frame processing |
 
 ## System Architecture
 
-The application consists of four major components:
+```text
+                    AttendAI
+                       |
+          +------------+------------+
+          |                         |
+     Teacher Portal           Student Portal
+          |                         |
+          +------------+------------+
+                       |
+             Biometric Processing
+                       |
+       +---------------+---------------+
+       |               |               |
+ Face Recognition   Speaker         Liveness
+     Pipeline      Recognition     Verification
+       |               |               |
+       +---------------+---------------+
+                       |
+              Attendance Management
+                       |
+               Supabase Database
+```
 
-1. User interface and authentication
-2. Face recognition and liveness verification pipeline
-3. Voice recognition pipeline
-4. Supabase database and attendance management
+## Core AI Components
 
-## How It Works
+### 1. Facial Recognition
 
-### Face Recognition
+The facial recognition pipeline identifies registered students from individual and group images.
 
-- Capture or upload an image.
-- Detect faces using dlib.
-- Extract facial embeddings.
-- Compare embeddings with registered student profiles.
-- Identify matching students using Euclidean distance.
-- Flag unmatched faces for teacher review.
-- Confirm and save attendance records.
+Processing workflow:
 
-### Voice Recognition
+1. Capture or upload an image.
+2. Detect facial regions using dlib.
+3. Extract numerical facial embeddings.
+4. Compare embeddings using Euclidean distance.
+5. Apply a similarity threshold.
+6. Identify matching student profiles.
+7. Flag unmatched face detections.
+8. Generate attendance results for teacher confirmation.
 
-- Register student voice profiles.
-- Record classroom audio.
-- Extract speaker embeddings using Resemblyzer.
-- Compare recorded voices with enrolled student profiles.
-- Generate attendance results for teacher confirmation.
+Multiple detections of the same registered student are consolidated within an attendance session.
 
-### Liveness Verification
+### 2. Speaker Recognition
 
-- Start the student's live camera.
-- Detect a single face.
-- Generate a random blink or head movement challenge.
-- Monitor facial landmarks and identity consistency.
-- Request a fresh verified frame before authentication.
-- Reset verification when the face disappears or changes.
+The speaker recognition pipeline identifies students through their registered voice profiles.
 
-This provides basic protection against static photograph attacks.
+Processing workflow:
+
+1. Register student voice samples.
+2. Capture classroom audio.
+3. Process audio signals.
+4. Extract speaker embeddings using Resemblyzer.
+5. Compare speaker embeddings with registered profiles.
+6. Generate attendance results.
+7. Review and confirm attendance.
+
+### 3. Real-Time Liveness Verification
+
+The liveness verification pipeline introduces an additional verification layer before student authentication.
+
+Key mechanisms:
+
+- Real-time facial landmark detection
+- Randomized blink challenges
+- Head movement challenges
+- Eye Aspect Ratio (EAR) analysis
+- Single-face validation
+- Continuous identity consistency checks
+- Facial embedding distance comparison
+- Fresh-frame confirmation
+- Verification timeout
+- Automatic verification reset
+
+The verification process is designed to provide basic resistance against static photograph attacks and face-switching attempts.
+
+### 4. Unknown Face Detection
+
+The system identifies face detections that do not match registered student profiles.
+
+Unmatched detections are displayed separately for teacher review, along with registration guidance for new students.
+
+Recognized students can still have their attendance reviewed and confirmed.
 
 ## Project Structure
 
-    AttendAI/
-    ├── assets/
-    │   └── favicon.png
-    ├── src/
-    │   ├── components/
-    │   ├── database/
-    │   ├── pipelines/
-    │   │   ├── face_pipeline.py
-    │   │   ├── voice_pipeline.py
-    │   │   └── liveness_pipeline.py
-    │   ├── screens/
-    │   └── ui/
-    ├── app.py
-    ├── requirements.txt
-    ├── .gitignore
-    └── README.md
+```text
+AttendAI/
+├── assets/
+│   └── favicon.png
+├── src/
+│   ├── components/
+│   ├── database/
+│   ├── pipelines/
+│   │   ├── face_pipeline.py
+│   │   ├── voice_pipeline.py
+│   │   └── liveness_pipeline.py
+│   ├── screens/
+│   └── ui/
+├── app.py
+├── requirements.txt
+├── .gitignore
+└── README.md
+```
 
 ## Local Installation
 
+### Prerequisites
+
+- Python 3.12
+- Webcam
+- Microphone
+- Supabase account
+- Compatible database schema
+
 ### 1. Create a virtual environment
 
-    python -m venv .venv
+```bash
+python -m venv .venv
+```
 
 ### 2. Install dependencies
 
-    python -m pip install -r requirements.txt
+On Windows:
 
-Run the installation command using the virtual environment's Python interpreter.
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+```
 
-### 3. Configure Supabase
+### 3. Configure the database
 
-Create the following file:
+Create a local configuration file:
 
-    .streamlit/secrets.toml
+```text
+.streamlit/secrets.toml
+```
 
-Add your Supabase credentials:
+Configure the required Supabase environment credentials using your own Supabase project.
 
-    SUPABASE_URL = "your_supabase_url"
-    SUPABASE_KEY = "your_supabase_key"
+A compatible database schema is required.
 
-A compatible Supabase database schema is also required.
-
-Never commit actual credentials to GitHub.
+Actual credentials and private configuration files must be excluded from version control.
 
 ### 4. Run the application
 
-    python -m streamlit run app.py
+```powershell
+.\.venv\Scripts\python.exe -m streamlit run app.py
+```
 
-Open the local Streamlit URL in your browser.
+Open the application using the local URL displayed in the terminal.
 
-## Testing
+## Functional Testing
 
-The application has undergone local functional testing for:
+Local functional testing has covered:
 
-- Registered and unregistered face recognition
-- Individual and group photograph attendance
+- Registered face recognition
+- Unregistered face detection
+- Individual photograph attendance
+- Group photograph attendance
 - Multiple student recognition
 - Duplicate face handling
 - Voice-based attendance
-- Student registration and login
-- Liveness challenges
+- Student registration and authentication
+- Blink and head movement challenges
+- Multiple-face rejection
 - Static photograph rejection
+- Face identity continuity checks
 - Verification timeout
 - Attendance record management
-- Light and dark mode compatibility
+- Light and dark theme compatibility
+
+These tests represent functional prototype validation rather than formal biometric accuracy benchmarking.
+
+## Development Contributions
+
+AttendAI is an extended and customized implementation of a biometric attendance management application.
+
+Development contributions include:
+
+- Extended the biometric attendance workflow
+- Implemented real-time liveness verification
+- Integrated randomized facial movement challenges
+- Implemented continuous identity consistency checks
+- Added fresh-frame verification before authentication
+- Enhanced unknown face detection and reporting
+- Customized the camera interaction workflow
+- Redesigned the application interface and navigation
+- Implemented custom light and dark themes
+- Conducted functional testing and debugging
+
+## Security and Privacy
+
+- Database credentials are managed through local configuration files.
+- Teacher passwords are hashed using bcrypt.
+- Attendance records require teacher confirmation.
+- Biometric verification includes identity consistency and liveness checks.
+
+Biometric information is sensitive personal data.
+
+Real-world implementation requires appropriate consent, secure storage, access controls, retention policies, and further security validation.
 
 ## Limitations
 
-- Recognition performance depends on lighting, image quality, camera resolution, and audio quality.
-- Similar faces or voices may cause incorrect predictions.
+- Recognition performance depends on environmental conditions and input quality.
+- Similar facial or vocal characteristics may result in incorrect predictions.
 - Liveness verification is a prototype and is not production-grade anti-spoofing technology.
-- Voice recognition does not provide complete protection against recorded or synthetic audio.
-- Cloud deployment requires additional compatibility testing.
-- Biometric data requires appropriate consent, access controls, and secure storage.
+- Speaker recognition does not provide complete protection against recorded or synthetic audio.
+- Formal recognition accuracy benchmarking has not yet been conducted.
+- Cloud deployment requires additional testing.
 
-## Future Improvements
+## Future Enhancements
 
-- Advanced anti-spoofing detection
-- Voice replay attack detection
-- Improved recognition accuracy
+- Advanced presentation attack detection
+- Voice replay and synthetic audio detection
+- Improved biometric recognition accuracy
 - Attendance analytics and visualization
-- Attendance report export
-- Improved mobile responsiveness
-- Role-based database security
-- Enhanced cloud deployment and scalability
-
-## Project Attribution
-
-AttendAI is an extended and customized version of the AI Attendance Project originally developed by Apna College.
-
-Original repository:
-https://github.com/shradha-khapra/ai-attendance-project-app
-
-### My Enhancements
-
-- AttendAI branding and interface redesign
-- Custom light and dark themes
-- Real-time student liveness verification
-- Random blink and head movement challenges
-- Continuous face identity monitoring
-- Fresh-frame verification before authentication
-- Unknown face detection and registration guidance
-- Camera interface customization
-- Improved navigation and usability
-- Local functionality testing
-
-## Developer
-
-**Priya Biswas**
-
-B.Tech – Computer Science and Engineering
-
-Interests: Artificial Intelligence, Machine Learning, Deep Learning, and AI Application Development.
+- Automated attendance report generation
+- CSV and PDF report export
+- Mobile interface optimization
+- Enhanced role-based access control
+- Cloud deployment and scalability
 
 ## Project Status
 
-Local prototype developed and functionally tested.
+- Core application development: Completed
+- Biometric recognition integration: Completed
+- Liveness verification prototype: Implemented
+- Local functional testing: Conducted
+- Cloud deployment: Pending
+- Advanced security validation: Pending
 
-Cloud deployment and further security validation are pending.
+---
+
+AttendAI — Intelligent Biometric Attendance Management
