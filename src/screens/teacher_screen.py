@@ -30,7 +30,7 @@ import numpy as np
 import pandas as pd
 import time
 
-from datetime import datetime
+from datetime import datetime, timezone, timedelta
 
 
 # ==========================================
@@ -316,9 +316,7 @@ def teacher_tab_take_attendance():
                 results = []
                 attendance_to_log = []
 
-                current_timestamp = datetime.now().strftime(
-                    "%Y-%m-%dT%H:%M:%S"
-                )
+                current_timestamp = datetime.now(timezone.utc).isoformat()
 
                 for node in enrolled_students:
 
@@ -503,10 +501,10 @@ def teacher_tab_attendance_records():
                 else None
             ),
 
-            "Time": (
-                datetime.fromisoformat(ts).strftime(
-                    "%Y-%m-%d %I:%M %p"
-                )
+           "Time": (
+                datetime.fromisoformat(ts)
+                .astimezone(timezone(timedelta(hours=5, minutes=30)))
+                .strftime("%Y-%m-%d %I:%M %p")
                 if ts
                 else "N/A"
             ),
