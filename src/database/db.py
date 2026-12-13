@@ -1,6 +1,6 @@
 from src.database.config import supabase
 import bcrypt
-
+import streamlit as st
 
 
 def hash_pass(pwd):
@@ -95,7 +95,42 @@ def get_student_attendance(student_id):
 
 
 def create_attendance(logs):
-    response = supabase.table('attendance_logs').insert(logs).execute()
+
+    # Verify teacher authentication
+    if (
+        not st.session_state.get("is_logged_in")
+        or st.session_state.get("user_role") != "teacher"
+        or not st.session_state.get("teacher_data")
+    ):
+        raise PermissionError("Teacher authentication required.")
+
+    teacher_id = st.session_state.teacher_data["teacher_id"]
+
+    if not logs:
+        raise ValueError("No attendance records to save.")
+
+    # Retrieve subjects owned by the logged-in teacher
+    response = supabase.table("subjects").select(
+        "subject_id"
+    ).eq("teacher_id", teacher_id).execute()
+
+    allowed_subjects = {
+        subject["subject_id"]
+        for subject in response.data
+    }
+
+    # Verify ownership before saving
+    for log in logs:
+        if log["subject_id"] not in allowed_subjects:
+            raise PermissionError(
+                "You are not authorized to manage this subject."
+            )
+
+    # Save validated attendance records
+    response = supabase.table(
+        "attendance_logs"
+    ).insert(logs).execute()
+
     return response.data
 
 def get_attendance_for_teacher(teacher_id):

@@ -11,6 +11,11 @@ from src.components.dialog_attendance_results import show_attendance_result
 from datetime import datetime, timezone
 @st.dialog('Voice Attendance')
 def voice_attendance_dialog(selected_subject_id):
+
+    # Clear previous results when switching subjects
+    if st.session_state.get("voice_attendance_subject_id") != selected_subject_id:
+        st.session_state.voice_attendance_results = None
+        st.session_state.voice_attendance_subject_id = selected_subject_id
     st.write('Record audio of students saying I am present. Then AI will recognize the students')
 
 
