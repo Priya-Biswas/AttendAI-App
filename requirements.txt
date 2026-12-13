@@ -27,4 +27,3 @@ resemblyzer==0.1.4
 webrtcvad-wheels==2.0.14.post1
 torch==2.15.0
 
-twilio

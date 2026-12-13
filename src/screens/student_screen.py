@@ -1,15 +1,7 @@
 import streamlit as st
 import numpy as np
 import time
-from twilio.rest import Client
-
-@st.cache_data(ttl=3000)
-def get_ice_servers():
-    client = Client(
-        st.secrets["TWILIO_ACCOUNT_SID"],
-        st.secrets["TWILIO_AUTH_TOKEN"]
-    )
-    return client.tokens.create(ttl=3600).ice_servers
+from PIL import Image
 
 from src.ui.base_layout import (
     style_background_dashboard,
@@ -27,15 +19,6 @@ from src.pipelines.face_pipeline import (
 )
 
 from src.pipelines.voice_pipeline import get_voice_embedding
-
-from streamlit_webrtc import (
-    webrtc_streamer,
-    WebRtcMode
-)
-
-from src.pipelines.liveness_pipeline import (
-    LivenessVideoProcessor
-)
 
 from src.database.db import (
     get_all_students,
@@ -209,71 +192,6 @@ def student_dashboard():
 
 
 # ==========================================
-# CAMERA OFF PLACEHOLDER
-# ==========================================
-
-def render_camera_placeholder():
-
-    st.html("""
-        <div style="
-            width:100%;
-            max-width:280px;
-            aspect-ratio:1 / 1;
-            box-sizing:border-box;
-            margin:20px auto;
-            border:2px dashed #24878A;
-            border-radius:50%;
-            background:var(--theme-card);
-            color:var(--theme-text);
-            display:flex;
-            flex-direction:column;
-            align-items:center;
-            justify-content:center;
-            gap:12px;
-        ">
-
-            <svg
-                width="48"
-                height="48"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="#24878A"
-                stroke-width="1.5"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-            >
-
-                <rect
-                    x="2"
-                    y="5"
-                    width="14"
-                    height="14"
-                    rx="3"
-                />
-
-                <path d="M16 10 L22 6 V18 L16 14"/>
-
-            </svg>
-
-            <span style="
-                font-size:16px;
-                font-weight:600;
-            ">
-                Camera is off
-            </span>
-
-            <span style="
-                font-size:12px;
-                opacity:0.65;
-            ">
-                Ready for verification
-            </span>
-
-        </div>
-    """)
-
-
-# ==========================================
 # STUDENT LOGIN
 # ==========================================
 
@@ -293,7 +211,8 @@ def student_screen():
 
     st.header(
         "Student Login",
-        text_alignment="center"
+        text_alignment="center",
+        anchor=False
     )
 
     st.html("""
@@ -302,630 +221,46 @@ def student_screen():
             color:var(--theme-text);
             opacity:0.75;
             font-size:15px;
-            margin-bottom:16px;
+            margin-bottom:0;
         ">
-            Verify your identity using facial recognition
-            and live presence detection.
+            Position your face in the center and take a photo.
         </p>
     """)
 
-    # ======================================
-    # SESSION STATE
-    # ======================================
 
-    if "liveness_attempt" not in st.session_state:
-
-        st.session_state.liveness_attempt = 0
-
-    if "camera_active" not in st.session_state:
-
-        st.session_state.camera_active = False
-
-    current_theme = st.session_state.get(
-        "theme",
-        "light"
-    )
+    if "photo_attempt" not in st.session_state:
+        st.session_state.photo_attempt = 0
 
     def reset_verification():
-
-        for key in [
-            "liveness_verified_frame",
-            "liveness_verified_photo",
-            "liveness_verified_at",
-            "liveness_face_result"
-        ]:
-
+        for key in ("photo_frame", "photo_verified_at", "photo_face_result"):
             st.session_state.pop(key, None)
+        st.session_state.photo_attempt += 1
 
-        st.session_state.liveness_attempt += 1
-        st.session_state.camera_active = False
-
-    # ======================================
-    # THEME CHANGE HANDLING
-    # ======================================
-
-    previous_theme = st.session_state.get(
-        "liveness_camera_theme"
-    )
-
-    if (
-        previous_theme is not None
-        and previous_theme != current_theme
-        and st.session_state.camera_active
-    ):
-
+    verified_at = st.session_state.get("photo_verified_at")
+    if verified_at is not None and time.monotonic() - verified_at > 180:
         reset_verification()
+        st.warning("Photo expired. Please capture a new photo.")
 
-    st.session_state.liveness_camera_theme = (
-        current_theme
-    )
-
-    # ======================================
-    # VERIFICATION EXPIRY
-    # ======================================
-
-    verified_at = st.session_state.get(
-        "liveness_verified_at"
-    )
-
-    if verified_at is not None:
-
-        if time.monotonic() - verified_at > 180:
-
-            reset_verification()
-
-            st.warning(
-                "Verification expired. Please verify again."
-            )
-
-    verified_frame = st.session_state.get(
-        "liveness_verified_frame"
-    )
-
-    # ======================================
-    # LIVE FACE VERIFICATION
-    # ======================================
-
+    verified_frame = st.session_state.get("photo_frame")
     if verified_frame is None:
-
-        st.subheader("Live Face Verification")
-
-        status_container = st.container()
-
-        left, center, right = st.columns(
-            [1, 5, 1]
-        )
-
-        # ==================================
-        # CAMERA OFF SCREEN
-        # ==================================
-
-        if not st.session_state.camera_active:
-
-            with status_container:
-
-                st.info(
-                    "Start your camera to begin verification."
-                )
-
-            with center:
-
-                render_camera_placeholder()
-
-                if st.button(
-                    "Start Camera",
-                    type="primary",
-                    width="stretch",
-                    icon=":material/videocam:",
-                    key="start_liveness_camera"
-                ):
-
-                    st.session_state.liveness_attempt += 1
-                    st.session_state.camera_active = True
-
-                    st.rerun()
-
-            footer_dashboard()
-            return
-
-        # ==================================
-        # ACTIVE LIVE CAMERA
-        # ==================================
-
-        with center:
-
-            ctx = webrtc_streamer(
-
-                key=(
-                    f"student_liveness_"
-                    f"{st.session_state.liveness_attempt}_"
-                    f"{current_theme}"
-                ),
-
-                mode=WebRtcMode.SENDRECV,
-                    rtc_configuration={
-                        "iceServers": get_ice_servers()
-                    },
-                
-
-                video_processor_factory=lambda: (
-                    LivenessVideoProcessor(
-                        theme=current_theme
-                    )
-                ),
-
-                media_stream_constraints={
-
-                    "video": {
-
-                        "width": {
-                            "ideal": 480
-                        },
-
-                        "height": {
-                            "ideal": 360
-                        },
-
-                        "frameRate": {
-                            "ideal": 15,
-                            "max": 15
-                        }
-                    },
-
-                    "audio": False
-                },
-
-                video_html_attrs={
-
-                    "autoPlay": True,
-                    "controls": False,
-                    "muted": True,
-
-                    "style": {
-
-                        "width": "100%",
-                        "maxWidth": "340px",
-                        "height": "auto",
-                        "aspectRatio": "1 / 1",
-                        "objectFit": "contain",
-                        "margin": "0 auto",
-                        "display": "block",
-                        "borderRadius": "50%",
-                        "backgroundColor": "transparent"
-                    }
-                },
-
-                media_toggle_controls=False,
-
-                async_processing=True,
+        with st.container(key="student_camera_panel"):
+            photo = st.camera_input(
+                "Capture your face in good lighting",
+                key=f"student_photo_{st.session_state.photo_attempt}",
+                label_visibility="collapsed"
             )
-
-            # ==================================
-            # AUTOMATIC CAMERA THEME AND STYLING
-            # ==================================
-
-            st.components.v1.html(
-                """
-                <script>
-
-                const cameraObservers = new Map();
-
-                function updateCameraTheme() {
-
-                    try {
-
-                        const parentDoc = window.parent.document;
-
-                        const app = parentDoc.querySelector(
-                            ".stApp"
-                        );
-
-                        if (!app) return;
-
-                        const theme = window.parent.getComputedStyle(
-                            app
-                        );
-
-                        const bg = theme.getPropertyValue(
-                            "--theme-background"
-                        ).trim() || theme.backgroundColor;
-
-                        const text = theme.getPropertyValue(
-                            "--theme-text"
-                        ).trim() || theme.color;
-
-                        const panel = theme.getPropertyValue(
-                            "--theme-card"
-                        ).trim() || bg;
-
-                        const frames = Array.from(
-                            parentDoc.querySelectorAll(
-                                'iframe[title="streamlit_webrtc.component.webrtc_streamer"]'
-                            )
-                        );
-
-                        const active = new Set();
-
-                        frames.forEach(frame => {
-
-                            try {
-
-                                const doc = frame.contentDocument;
-
-                                if (
-                                    !doc ||
-                                    !doc.head ||
-                                    !doc.body
-                                ) return;
-
-                                active.add(doc);
-
-                                let style = doc.getElementById(
-                                    "attendai-camera-theme"
-                                );
-
-                                if (!style) {
-
-                                    style = doc.createElement(
-                                        "style"
-                                    );
-
-                                    style.id = "attendai-camera-theme";
-
-                                    doc.head.appendChild(style);
-                                }
-
-                                const css = `
-
-                                    html, body, #root {
-
-                                        background-color: ${bg} !important;
-                                        color: ${text} !important;
-
-                                    }
-
-                                    :root {
-
-                                        --background-color: ${bg};
-                                        --text-color: ${text};
-                                        --primary-color: #24878A;
-                                        --secondary-background-color: ${panel};
-
-                                    }
-
-                                    .MuiPaper-root.MuiPaper-elevation0 {
-
-                                        background-color: ${panel} !important;
-                                        background-image: none !important;
-                                        border-radius: 12px !important;
-                                        color: #24878A !important;
-                                        box-shadow: none !important;
-
-                                    }
-
-                                    .MuiPaper-root svg,
-                                    .attendai-camera-controls svg {
-
-                                        color: #24878A !important;
-
-                                    }
-
-                                    
-
-                                        button.attendai-camera-button {
-                                            background-color: #24878A !important;
-                                            color: white !important;
-                                            border: 1px solid #24878A !important;
-                                            border-radius: 10px !important;
-                                            min-width: 110px !important;
-                                            padding: 8px 20px !important;
-                                            box-shadow: none !important;
-                                        }
-
-                                        button.attendai-camera-button:focus {
-                                            outline: none !important;
-                                            box-shadow: none !important;
-                                        }
-
-                                        button.attendai-camera-button:focus-visible {
-                                            outline: 2px solid #24878A !important;
-                                            outline-offset: 3px !important;
-                                        }
-                                    
-
-                                    .attendai-camera-controls {
-
-                                        display: flex !important;
-                                        justify-content: center !important;
-                                        align-items: center !important;
-                                        width: 100% !important;
-                                        flex: 1 !important;
-                                        gap: 10px !important;
-
-                                    }
-
-                                    button.attendai-hidden-device {
-
-                                        display: none !important;
-
-                                    }
-
-                                `;
-
-                                if (style.textContent !== css) {
-
-                                    style.textContent = css;
-
-                                }
-
-                                function styleButtons() {
-
-                                    doc.querySelectorAll(
-                                        "button"
-                                    ).forEach(button => {
-
-                                        const label = button.textContent
-                                            .trim()
-                                            .toUpperCase();
-
-                                        button.classList.toggle(
-                                            "attendai-hidden-device",
-                                            label === "SELECT DEVICE" || label === "STOP"
-                                        );
-
-                                        button.classList.toggle(
-                                            "attendai-camera-button",
-                                            label === "START" ||
-                                            label === "STOP"
-                                        );
-
-                                        if (
-                                            (
-                                                label === "START" ||
-                                                label === "STOP"
-                                            )
-                                            && button.parentElement
-                                        ) {
-
-                                            button.parentElement.classList.add(
-                                                "attendai-camera-controls"
-                                            );
-
-                                        }
-
-                                    });
-
-                                }
-
-                                styleButtons();
-
-                                if (!cameraObservers.has(doc)) {
-
-                                    const observer = new MutationObserver(
-                                        styleButtons
-                                    );
-
-                                    observer.observe(doc.body, {
-
-                                        childList: true,
-                                        subtree: true,
-                                        characterData: true
-
-                                    });
-
-                                    cameraObservers.set(
-                                        doc,
-                                        observer
-                                    );
-
-                                }
-
-                            } catch (error) {
-
-                                console.warn(
-                                    "Camera styling:",
-                                    error
-                                );
-
-                            }
-
-                        });
-
-                        cameraObservers.forEach(
-                            (observer, doc) => {
-
-                                if (!active.has(doc)) {
-
-                                    observer.disconnect();
-
-                                    cameraObservers.delete(doc);
-
-                                }
-
-                            }
-                        );
-
-                    } catch (error) {
-
-                        console.warn(
-                            "Camera theme:",
-                            error
-                        );
-
-                    }
-
-                }
-
-                updateCameraTheme();
-
-                const timer = setInterval(
-                    updateCameraTheme,
-                    50
-                );
-
-                window.addEventListener(
-                    "pagehide",
-                    () => {
-
-                        clearInterval(timer);
-
-                        cameraObservers.forEach(
-                            observer => observer.disconnect()
-                        );
-
-                        cameraObservers.clear();
-
-                    }
-                );
-
-                </script>
-                """,
-                height=0,
-                scrolling=False
-            )
-
-        # ==================================
-        # LIVE CHALLENGE INSTRUCTIONS
-        # ==================================
-
-        @st.fragment(run_every=0.5)
-        def show_liveness_status():
-
-            processor = ctx.video_processor
-
-            if (
-                processor is None
-                or not ctx.state.playing
-            ):
-
-                st.info(
-                    "Click START to begin live verification."
-                )
-
-                return
-
-            status, verified, frame = (
-                processor.get_result()
-            )
-
-            expired = (
-
-                time.monotonic()
-                - processor.challenge.started_at
-                > processor.challenge.timeout
-
-            )
-
-            if expired:
-
-                st.warning(
-                    "Verification expired. "
-                    "Click Retry Verification."
-                )
-
-                return
-
-            if verified and frame is not None:
-
-                st.success(
-                    "Liveness verification successful!"
-                )
-
-                if st.button(
-
-                    "Continue to Face Recognition",
-
-                    type="primary",
-
-                    width="stretch",
-
-                    key="continue_face_recognition"
-                ):
-
-                    if (
-
-                        not ctx.state.playing
-
-                        or time.monotonic()
-                        - processor.challenge.started_at
-                        > processor.challenge.timeout
-
-                    ):
-
-                        reset_verification()
-
+            if photo is not None:
+                if st.button("Verify Face", type="primary", width="stretch"):
+                    try:
+                        with Image.open(photo) as image:
+                            frame = np.array(image.convert("RGB"))
+                    except (OSError, ValueError):
+                        st.error("Could not read the photo. Please capture it again.")
+                    else:
+                        st.session_state.photo_frame = frame
+                        st.session_state.photo_verified_at = time.monotonic()
                         st.rerun()
-
-                    # ==================================
-                    # FRESH FRAME IDENTITY CONFIRMATION
-                    # ==================================
-
-                    fresh_frame = (
-                        processor.confirm_verified_frame()
-                    )
-
-                    if (
-                        fresh_frame is None
-                        or not ctx.state.playing
-                    ):
-
-                        reset_verification()
-
-                        st.rerun()
-
-                    st.session_state[
-                        "liveness_verified_frame"
-                    ] = fresh_frame.copy()
-
-                    st.session_state[
-                        "liveness_verified_at"
-                    ] = time.monotonic()
-
-                    st.session_state.camera_active = False
-
-                    st.rerun()
-
-            else:
-
-                st.info(status)
-
-        with status_container:
-
-            show_liveness_status()
-
-        with center:
-
-            if st.button(
-                "Stop Camera",
-                type="primary",
-                width="stretch",
-                key="manual_stop_camera"
-            ):
-
-                reset_verification()
-                st.rerun()
-
-        # ==================================
-        # RETRY VERIFICATION
-        # ==================================
-
-        if st.button(
-
-            "Retry Verification",
-
-            width="stretch",
-
-            icon=":material/refresh:",
-
-            key="retry_liveness_verification"
-        ):
-
-            reset_verification()
-
-            st.session_state.camera_active = True
-
-            st.rerun()
-
+            st.html("""<div class="attendai-camera-note" style="text-align:center !important; font-size:12px !important; color:var(--theme-muted) !important; line-height:1.5;">Photo verification only · No liveness check<br>Use consented test profiles only.</div>""")
         footer_dashboard()
         return
 
@@ -933,24 +268,24 @@ def student_screen():
     # FACE RECOGNITION
     # ======================================
 
-    st.success("Live presence verified.")
+    st.info("Photo captured. Checking facial identity.")
 
     img = verified_frame.copy()
 
     show_registration = False
 
-    if "liveness_face_result" not in st.session_state:
+    if "photo_face_result" not in st.session_state:
 
         with st.spinner(
             "AI is recognizing your face..."
         ):
 
             st.session_state[
-                "liveness_face_result"
+                "photo_face_result"
             ] = predict_attendance(img)
 
     detected, all_ids, num_faces = (
-        st.session_state.liveness_face_result
+        st.session_state.photo_face_result
     )
 
     if num_faces == 0:
@@ -1075,7 +410,7 @@ def student_screen():
                     time.monotonic()
 
                     - st.session_state.get(
-                        "liveness_verified_at",
+                        "photo_verified_at",
                         0
                     )
 

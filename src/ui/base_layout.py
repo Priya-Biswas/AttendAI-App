@@ -8,6 +8,8 @@ import streamlit as st
 THEMES = {
     "light": {
         "background": "#E8F1FA",
+        "camera_surface": "#DFEAF3",
+        "camera_border": "#C1D5E2",
         "navigation": "#162A43",
         "primary": "#217F80",
         "card": "#F8FBFF",
@@ -18,6 +20,8 @@ THEMES = {
     },
     "dark": {
         "background": "#101C2E",
+        "camera_surface": "#101C2E",
+        "camera_border": "#385366",
         "navigation": "#0B1422",
         "primary": "#256E76",
         "card": "#1D2C40",
@@ -144,6 +148,8 @@ def style_base_layout():
                 --theme-border: {theme["border"]};
                 --theme-card: {theme["card"]};
                 --theme-muted: {theme["muted"]};
+                --camera-panel: {theme["camera_surface"]};
+                --camera-border: {theme["camera_border"]};
             }}
 
         </style>
@@ -861,6 +867,183 @@ def style_base_layout():
         /* HIDE DUPLICATE CAMERA STOP BUTTON */
         .st-key-stop_liveness_camera {
             display: none !important;
+        }
+        
+        /* AUTOFILL AND CAMERA CONTRAST FIX */
+        .stApp [data-testid="stTextInput"] input:-webkit-autofill,
+        .stApp [data-testid="stTextInput"] input:-webkit-autofill:hover,
+        .stApp [data-testid="stTextInput"] input:-webkit-autofill:focus {
+            -webkit-box-shadow: 0 0 0 1000px var(--theme-card) inset !important;
+            -webkit-text-fill-color: var(--theme-text) !important;
+            caret-color: var(--theme-text) !important;
+        }
+
+        /* Camera permission panel and preview */
+        .stApp [data-testid="stCameraInput"],
+        [data-testid="stDialog"] [data-testid="stCameraInput"] {
+            --camera-surface: var(--theme-background);
+        }
+        [data-testid="stCameraInput"] div:has(a):not(:has(video)):not(:has(canvas)) {
+            background-color: var(--camera-surface, var(--theme-background)) !important;
+            color: var(--theme-text) !important;
+        }
+        [data-testid="stCameraInput"] a,
+        [data-testid="stCameraInput"] p {
+            color: var(--theme-text) !important;
+        }
+        [data-testid="stCameraInput"] video,
+        [data-testid="stCameraInput"] canvas,
+        [data-testid="stCameraInput"] img {
+            display: block;
+            width: 100% !important;
+            height: auto !important;
+            object-fit: contain !important;
+            background: transparent !important;
+            border-radius: 12px 12px 0 0 !important;
+        }
+        [data-testid="stCameraInput"] [data-testid="stCameraInputWebcam"],
+        [data-testid="stCameraInput"] [data-testid="stImage"] {
+            background: transparent !important;
+            border-radius: 12px !important;
+        }
+        .st-key-student_camera_panel {
+            max-width: 440px;
+            margin-inline: auto;
+        }
+        .st-key-student_camera_panel [data-testid="stCameraInput"] [data-testid="stWidgetLabel"] {
+            display: none;
+        }
+        .attendai-camera-heading {
+            text-align: center;
+            margin: 0 0 8px;
+        }
+        .attendai-camera-heading h3 {
+            font-size: 1.4rem !important;
+            margin: 0 0 5px !important;
+            padding: 0 !important;
+        }
+        .attendai-camera-heading p {
+            color: var(--theme-muted) !important;
+            font-size: 0.9rem;
+            margin: 0;
+        }
+        .stApp .attendai-camera-note {
+            text-align: center !important;
+            color: var(--theme-muted) !important;
+            font-size: 12px !important;
+            line-height: 1.5 !important;
+            margin: 4px 0 !important;
+        }
+        .stApp [data-testid="stCameraInput"] div:has(a[href]):not(:has(video)):not(:has(canvas)) {
+            background: var(--theme-card) !important;
+            color: var(--theme-text) !important;
+        }
+        .stApp [data-testid="stCameraInput"] a {
+            color: var(--theme-text) !important;
+        }
+        /* Student camera: scoped theme overrides, including permission state. */
+        .stApp .st-key-student_camera_panel [data-testid="stCameraInput"] {
+            background: transparent !important;
+        }
+        .stApp .st-key-student_camera_panel [data-testid="stCameraInput"] div:not(:has(button)):not(:has(video)):not(:has(canvas)):not(:has(img)) {
+            background: transparent !important;
+        }
+        .stApp .st-key-student_camera_panel [data-testid="stCameraInput"] [data-testid="stCameraInputWebcam"]:has(a) {
+            background: var(--camera-panel) !important;
+            border: 1px solid var(--camera-border) !important;
+            border-radius: 12px !important;
+            overflow: hidden;
+        }
+        .stApp .st-key-student_camera_panel [data-testid="stCameraInput"] div:has(a):not(:has(button)):not(:has(video)):not(:has(canvas)) {
+            background: var(--camera-panel) !important;
+            color: var(--theme-muted) !important;
+            border-radius: 12px;
+        }
+        .stApp .st-key-student_camera_panel [data-testid="stCameraInput"] :is(p, a, span):not(button *) {
+            color: var(--theme-muted) !important;
+        }
+        .stApp .st-key-student_camera_panel [data-testid="stCameraInput"] svg:not(button *) {
+            color: var(--theme-muted) !important;
+        }
+        .stApp .st-key-student_camera_panel [data-testid="stCameraInput"] div:has(video):not(:has(button)),
+        .stApp .st-key-student_camera_panel [data-testid="stCameraInput"] div:has(img):not(:has(button)) {
+            background: transparent !important;
+        }
+        .stApp .st-key-student_camera_panel [data-testid="stCameraInput"] :is(video, canvas, img) {
+            border-radius: 12px !important;
+            object-fit: contain !important;
+        }
+        /* Permission placeholder only: preserve live preview and capture controls. */
+        .stApp .st-key-student_camera_panel [data-testid="stCameraInput"] div:has(a):has(svg):not(:has(button)):not(:has(video)):not(:has(canvas)):not(:has(img)) {
+            min-height: 230px !important;
+            display: flex !important;
+            flex-direction: column !important;
+            justify-content: center !important;
+            align-items: center !important;
+            text-align: center !important;
+            padding: 20px !important;
+            box-sizing: border-box !important;
+            border: 1px solid var(--camera-border) !important;
+        }
+        .stApp .st-key-student_camera_panel [data-testid="stCameraInput"] div:has(a):not(:has(video)):not(:has(canvas)) :is(p, span, a) {
+            font-size: 12px !important;
+            line-height: 1.5 !important;
+        }
+        .stApp .st-key-student_camera_panel [data-testid="stCameraInput"] a {
+            text-underline-offset: 3px;
+        }
+
+        /* Student camera permission placeholder */
+
+        .stApp .st-key-student_camera_panel
+        [data-testid="stCameraInputWebcamComponent"]
+        > div:has(> svg):has(> p) {
+            aspect-ratio: 16 / 9 !important;
+            height: auto !important;
+            min-height: 220px !important;
+            display: flex !important;
+            flex-direction: column !important;
+            align-items: center !important;
+            justify-content: center !important;
+            gap: 12px !important;
+            border-radius: 12px !important;
+            box-sizing: border-box !important;
+            padding: 20px !important;
+        }
+
+        /* Camera icon */
+
+        .stApp .st-key-student_camera_panel
+        [data-testid="stCameraInputWebcamComponent"]
+        > div:has(> p) > svg {
+            width: 28px !important;
+            height: 28px !important;
+            color: var(--theme-muted) !important;
+            margin: 0 !important;
+        }
+
+        /* Permission message */
+
+        .stApp .st-key-student_camera_panel
+        [data-testid="stCameraInputWebcamComponent"]
+        > div:has(> svg) > p {
+            font-size: 13px !important;
+            line-height: 1.5 !important;
+            text-align: center !important;
+            margin: 0 !important;
+            color: var(--theme-muted) !important;
+        }
+
+        /* Camera help link */
+
+        .stApp .st-key-student_camera_panel
+        [data-testid="stCameraInputWebcamComponent"]
+        > div:has(> svg) > p > a {
+            display: block !important;
+            font-size: 11px !important;
+            margin-top: 5px !important;
+            text-decoration: none !important;
+            opacity: 0.8;
         }
         </style>
 
